@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Berry Garden</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='CSS/style.css') }}">
+    <style>
+        @media (min-width: 769px) {
+            .footer-content {
+                grid-template-columns: repeat(4, 1fr) !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <!-- COLUNA ESQUERDA: VITRINE -->
+        <main class="vitrine-col">
+            <header class="navbar">
+                <div class="logo">
+                    <div class="logo-text">
+                        <span class="logo-sub">VIVEIRO</span>
+                        <strong>BERRY GARDEN</strong>
+                    </div>
+                    <img src="{{ url_for('static', filename='img/logo-icon.png') }}" alt="Ícone Berry Garden" class="logo-icon">
+                </div>
+                <nav class="nav-links">
+                    <a href="#" class="active">Início</a>
+                    <a href="#mudas">Nossas Mudas</a>
+                    <a href="#carrinho-secao">Carrinho</a>
+                    <a href="#contato">Contato</a>
+                </nav>
+            </header>
+
+            <section class="hero-banner">
+                <div class="hero-content">
+                    <h1>Mudas de Berries Saudáveis.<br>Do Nosso Viveiro para o Seu Quintal.</h1>
+                    <a href="#mudas" class="btn-primary">COMPRAR AGORA</a>
+                </div>
+            </section>
+
+            <section id="mudas" class="produtos-section">
+                <h2>Nossas Mudas em Destaque</h2>
+
+                <div class="produtos-grid">
+                    {% for produto in produtos %}
+                    {% set foto = produto['imagem'] if produto['imagem'] else (produto['imagem'] if 'imagem' in produto.keys() and produto['imagem'] else '/static/img/banner.jpg') %}
+                    <article class="card-muda">
+                        <img src="{{ foto }}" alt="{{ produto['nome'] }}">
+                        <div class="card-body">
+                            <h3>{{ produto['nome'] }}</h3>
+                            <p class="desc">{{ produto['descricao'] }}</p>
+                            <p class="preco">R$ {{ "%.2f"|format(produto['preco'])|replace('.', ',') }}</p>
+                            <p class="estoque">
+                                {% if produto['estoque'] > 0 %}
+                                    Estoque: {{ produto['estoque'] }} un.
+                                {% else %}
+                                    Esgotado
+                                {% endif %}
+                            </p>
+                            <button
+                                type="button"
+                                class="btn-add"
+                                {% if produto['estoque'] <= 0 %}disabled{% endif %}
+                                onclick="adicionarAoCarrinho({{ produto['id'] }}, '{{ produto['nome'] }}', {{ produto['preco'] }}, {{ produto['estoque'] }})">
+                                {% if produto['estoque'] > 0 %}ADICIONAR AO CARRINHO{% else %}INDISPONÍVEL{% endif %}
+                            </button>
+                        </div>
+                    </article>
+                    {% endfor %}
+                </div>
+            </section>
+        </main>
+
+        <!-- COLUNA DIREITA: CARRINHO / STATUS DO PEDIDO -->
+        <aside id="carrinho-secao" class="sidebar-col">
+            <!-- ESTADO 1: CARRINHO E CHECKOUT -->
+            <div id="estado-carrinho" class="cart-card">
+                <div class="cart-header">
+                    <h2>Seu Carrinho</h2>
+                    <ul id="lista-carrinho" class="cart-items">
+                        <li><span>Seu carrinho está vazio</span></li>
+                    </ul>
+                    <div class="cart-total">
+                        <span>Total</span>
+                        <strong id="valor-total">R$ 0,00</strong>
+                    </div>
+                </div>
+
+                <div class="checkout-body">
+                    <h3>Finalizar Compra</h3>
+                    <form id="form-checkout">
+                        <input type="text" id="cliente-nome" placeholder="Nome Completo" required>
+                        <input type="email" id="cliente-email" placeholder="E-mail" required>
+                        <input type="tel" id="cliente-telefone" placeholder="WhatsApp (ex: 38999998888)" required>
+                        <button type="submit" class="btn-checkout">FINALIZAR PEDIDO</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- ESTADO 2: CONFIRMAÇÃO DINÂMICA -->
+            <div id="estado-pedido" class="cart-card hidden">
+                <div class="cart-header">
+                    <h2 id="pedido-titulo">Pedido Confirmado</h2>
+                    <span id="pedido-badge" class="badge-status">Em separação</span>
+                </div>
+                <div class="checkout-body">
+                    <p id="pedido-mensagem" class="status-msg">
+                        Pedido confirmado! Já enviamos a ordem de separação para o viveiro.
+                    </p>
+                    <button type="button" class="btn-secondary" onclick="resetarCompra()">Fazer Nova Compra</button>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- BARRA FLUTUANTE MOBILE PARA IR AO CARRINHO -->
+    <a href="#carrinho-secao" id="mobile-cart-fab" class="mobile-cart-fab">
+        <span id="fab-qtd">🛒 Carrinho (0 itens)</span>
+        <strong id="fab-total">R$ 0,00 →</strong>
+    </a>
+
+    <!-- FOOTER LARGURA TOTAL (100%) -->
+    <footer id="contato" class="footer-full">
+        <div class="footer-content">
+            <div>
+                <h4>Berry Garden</h4>
+                <p>contato@berrygarden.com.br</p>
+                <p>(38) 9 9997-5884</p>
+            </div>
+            <div>
+                <h4>Institucional</h4>
+                <p>Sobre o Viveiro</p>
+            </div>
+            <div>
+                <h4>Redes Sociais</h4>
+                <p>
+                    <a href="https://www.instagram.com/berry_garden_mudas/" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+                        </svg>
+                        <span style="text-decoration: underline;">Instagram</span>
+                    </a>
+                </p>
+                <p>
+                    <a href="https://www.youtube.com/@berry.garden1" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+                        </svg>
+                        <span style="text-decoration: underline;">YouTube</span>
+                    </a>
+                </p>
+            </div>
+            <div>
+                <h4>Desenvolvimento</h4>
+                <p>Desenvolvido por Felipe B. Durães</p>
+                <p>
+                    <a href="https://github.com/felipebduraes" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
+                        </svg>
+                        <span style="text-decoration: underline;">GitHub</span>
+                    </a>
+                </p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        let carrinho = {};
+        let intervaloPolling = null;
+
+        function formatarBRL(valor) {
+            return 'R$ ' + valor.toFixed(2).replace('.', ',');
+        }
+
+        function adicionarAoCarrinho(id, nome, preco, estoqueMax) {
+            if (!carrinho[id]) {
+                carrinho[id] = { id, nome, preco, quantidade: 0, estoqueMax };
+            }
+            if (carrinho[id].quantidade >= estoqueMax) {
+                alert('Quantidade máxima em estoque atingida para esta muda.');
+                return;
+            }
+            carrinho[id].quantidade += 1;
+            renderizarCarrinho();
+        }
+
+        function removerDoCarrinho(id) {
+            if (!carrinho[id]) return;
+            carrinho[id].quantidade -= 1;
+            if (carrinho[id].quantidade <= 0) {
+                delete carrinho[id];
+            }
+            renderizarCarrinho();
+        }
+
+        function renderizarCarrinho() {
+            const lista = document.getElementById('lista-carrinho');
+            const totalEl = document.getElementById('valor-total');
+            const fabQtd = document.getElementById('fab-qtd');
+            const fabTotal = document.getElementById('fab-total');
+            const itens = Object.values(carrinho);
+
+            if (itens.length === 0) {
+                lista.innerHTML = '<li><span>Seu carrinho está vazio</span></li>';
+                totalEl.textContent = 'R$ 0,00';
+                fabQtd.textContent = '🛒 Carrinho (0 itens)';
+                fabTotal.textContent = 'R$ 0,00 →';
+                return;
+            }
+
+            let html = '';
+            let total = 0;
+            let qtdTotal = 0;
+
+            itens.forEach(item => {
+                const subtotal = item.preco * item.quantidade;
+                total += subtotal;
+                qtdTotal += item.quantidade;
+                html += `
+                    <li>
+                        <span>${item.quantidade}x ${item.nome}</span>
+                        <span>
+                            <strong>${formatarBRL(subtotal)}</strong>
+                            <button type="button" onclick="removerDoCarrinho(${item.id})" style="margin-left:6px;cursor:pointer;border:none;background:none;color:#b00020;font-weight:bold;" title="Remover 1">✕</button>
+                        </span>
+                    </li>`;
+            });
+
+            lista.innerHTML = html;
+            totalEl.textContent = formatarBRL(total);
+            fabQtd.textContent = `🛒 Carrinho (${qtdTotal} ${qtdTotal === 1 ? 'item' : 'itens'})`;
+            fabTotal.textContent = `${formatarBRL(total)} →`;
+        }
+
+        document.getElementById('form-checkout').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const itens = Object.values(carrinho).map(i => ({ id: i.id, quantidade: i.quantidade }));
+            if (itens.length === 0) {
+                alert('Adicione pelo menos uma muda ao carrinho antes de finalizar.');
+                return;
+            }
+
+            const cliente_nome = document.getElementById('cliente-nome').value;
+            const cliente_email = document.getElementById('cliente-email').value;
+            const cliente_telefone = document.getElementById('cliente-telefone').value;
+
+            const resp = await fetch('/api/pedidos', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ cliente_nome, cliente_email, cliente_telefone, itens })
+            });
+
+            const dados = await resp.json();
+            if (!resp.ok) {
+                alert(dados.erro || 'Erro ao finalizar pedido.');
+                return;
+            }
+
+            document.getElementById('estado-carrinho').classList.add('hidden');
+            document.getElementById('estado-pedido').classList.remove('hidden');
+            document.getElementById('pedido-titulo').textContent = "Pedido Confirmado";
+            document.getElementById('pedido-badge').textContent = dados.status;
+            document.getElementById('pedido-mensagem').textContent =
+                'Pedido confirmado! Já enviamos a ordem de separação para o viveiro.';
+
+            iniciarPolling(dados.pedido_id);
+        });
+
+        function iniciarPolling(pedidoId) {
+            if (intervaloPolling) clearInterval(intervaloPolling);
+            intervaloPolling = setInterval(async () => {
+                const resp = await fetch(`/api/pedidos/${pedidoId}`);
+                if (!resp.ok) return;
+                const pedido = await resp.json();
+                const badge = document.getElementById('pedido-badge');
+                badge.textContent = pedido.status;
+
+                if (pedido.status === 'Enviado') {
+                    badge.classList.add('status-enviado');
+                    document.getElementById('pedido-mensagem').textContent =
+                        'Seu pedido já foi enviado! Em breve você receberá as informações de entrega no seu WhatsApp.';
+                    clearInterval(intervaloPolling);
+                } else {
+                    document.getElementById('pedido-mensagem').textContent =
+                        'Seu pedido está em separação no viveiro! Enviamos os dados do Pix e instruções de entrega no seu WhatsApp.';
+                }
+            }, 4000);
+        }
+
+        function resetarCompra() {
+            if (intervaloPolling) clearInterval(intervaloPolling);
+            window.location.reload();
+        }
+    </script>
+</body>
+</html>

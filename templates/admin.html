@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Berry Garden</title>
+    <link rel="icon" type="image/png" href="/static/img/favicon.png">
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; background: #f4f7f5; color: #1f2d24; margin: 0; padding: 20px; }
+        .container { max-width: 1080px; margin: 0 auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; background: #1e4620; color: #fff; padding: 16px 24px; border-radius: 10px; margin-bottom: 24px; }
+        .header h1 { margin: 0; font-size: 1.3rem; }
+        .header a { color: #d4edda; text-decoration: none; font-size: 0.9rem; margin-left: 16px; }
+        .card { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 24px; overflow-x: auto; }
+        .card h2 { margin-top: 0; font-size: 1.15rem; color: #1e4620; border-bottom: 1px solid #e5ece7; padding-bottom: 10px; }
+        .alert { background: #d4edda; color: #155724; padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; font-weight: 500; }
+        .alert-err { background: #f8d7da; color: #721c24; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+        th, td { text-align: left; padding: 10px; border-bottom: 1px solid #eef2ef; vertical-align: middle; }
+        th { background: #f8faf9; color: #3c5443; }
+        input[type="text"], input[type="number"], input[type="password"], input[type="file"] { padding: 8px 10px; border: 1px solid #cbd5ce; border-radius: 6px; font-size: 0.88rem; }
+        .input-sm { width: 82px; }
+        .input-file-sm { width: 175px; font-size: 0.78rem; padding: 5px; }
+        .btn { background: #2e7d32; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+        .btn:hover { background: #256428; }
+        .btn-ship { background: #1565c0; }
+        .btn-ship:hover { background: #0d47a1; }
+        .btn-secondary { background: #607d8b; font-size: 0.8rem; padding: 6px 10px; }
+        .btn-secondary:hover { background: #455a64; }
+        .btn-danger { background: #c62828; }
+        .btn-danger:hover { background: #9e1f1f; }
+        .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end; }
+        .form-group { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 600; }
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 700; }
+        .badge-separacao { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+        .badge-enviado { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .thumb { width: 46px; height: 46px; object-fit: cover; border-radius: 6px; border: 1px solid #dce5df; background: #f4f7f5; }
+        .login-box { max-width: 360px; margin: 80px auto; text-align: center; }
+
+        @media (max-width: 640px) {
+            body { padding: 10px; }
+            .header { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px; }
+            .header a { margin-left: 0; margin-right: 16px; }
+            .card { padding: 14px; }
+            .grid-form { grid-template-columns: 1fr; }
+            .btn { width: 100%; margin-bottom: 4px; }
+            table { font-size: 0.84rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    {% if not logado %}
+    <div class="card login-box">
+        <h2>🌱 Painel Berry Garden</h2>
+        <p style="font-size: 0.9rem; color: #556;">Digite a senha de administração para gerenciar o viveiro.</p>
+        {% if erro_login %}<div class="alert alert-err">{{ erro_login }}</div>{% endif %}
+        <form method="POST">
+            <input type="hidden" name="acao" value="login">
+            <input type="password" name="senha" placeholder="Senha de acesso" required style="width: 85%; margin-bottom: 12px;">
+            <br>
+            <button type="submit" class="btn" style="width: 92%;">Entrar</button>
+        </form>
+        <p style="margin-top: 16px;"><a href="/" style="color: #2e7d32; font-size: 0.85rem;">← Voltar para a loja</a></p>
+    </div>
+    {% else %}
+    <div class="header">
+        <h1>🌱 Administração — Berry Garden</h1>
+        <div>
+            <a href="/" target="_blank">Ver Loja</a>
+            <a href="/admin/logout">Sair</a>
+        </div>
+    </div>
+
+    {% if mensagem %}<div class="alert">{{ mensagem }}</div>{% endif %}
+
+    <div class="card">
+        <h2>➕ Cadastrar Nova Muda</h2>
+        <form method="POST" enctype="multipart/form-data" class="grid-form">
+            <input type="hidden" name="acao" value="novo_produto">
+            <div class="form-group">
+                <label>Nome da Muda *</label>
+                <input type="text" name="nome" placeholder="Ex: Muda de Mirtilo Biloxi" required>
+            </div>
+            <div class="form-group">
+                <label>Descrição curta</label>
+                <input type="text" name="descricao" placeholder="Ex: Vaso 2L, produz no 1º ano">
+            </div>
+            <div class="form-group">
+                <label>Preço (R$) *</label>
+                <input type="number" step="0.01" name="preco" placeholder="35.00" required>
+            </div>
+            <div class="form-group">
+                <label>Estoque Inicial *</label>
+                <input type="number" name="estoque" value="10" required>
+            </div>
+            <div class="form-group">
+                <label>Foto da Muda (Upload)</label>
+                <input type="file" name="imagem_arquivo" accept="image/*">
+            </div>
+            <div class="form-group">
+                <label>Ou Caminho/URL (opcional)</label>
+                <input type="text" name="imagem" placeholder="/static/img/mirtilo.jpg">
+            </div>
+            <button type="submit" class="btn">Adicionar Muda</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>📦 Estoque, Preços e Fotos Atuais</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Foto</th>
+                    <th>Muda</th>
+                    <th>Descrição</th>
+                    <th>Preço (R$)</th>
+                    <th>Estoque</th>
+                    <th>Trocar Foto</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in produtos %}
+                <tr>
+                    <td>#{{ p.id }}</td>
+                    <td>
+                        {% if p.imagem %}
+                            <img src="{{ p.imagem }}" alt="{{ p.nome }}" class="thumb">
+                        {% else %}
+                            <div class="thumb" style="display:flex;align-items:center;justify-content:center;font-size:1.2rem;">🌱</div>
+                        {% endif %}
+                    </td>
+                    <td><strong>{{ p.nome }}</strong></td>
+                    <form method="POST" enctype="multipart/form-data">
+                        <input type="hidden" name="acao" value="atualizar_produto">
+                        <input type="hidden" name="id" value="{{ p.id }}">
+                        <td><input type="text" name="descricao" value="{{ p.descricao or '' }}" style="width:100%;min-width:170px;padding:6px 8px;border:1px solid #ccc;border-radius:6px;"></td>
+                        <td><input type="number" step="0.01" name="preco" value="{{ '%.2f'|format(p.preco) }}" class="input-sm"></td>
+                        <td><input type="number" name="estoque" value="{{ p.estoque }}" class="input-sm"></td>
+                        <td><input type="file" name="imagem_arquivo" accept="image/*" class="input-file-sm"></td>
+                        <td style="white-space:nowrap;">
+                            <button type="submit" class="btn" style="margin-right:4px;">Salvar</button>
+                    </form>
+                            <form method="POST" style="display:inline;" onsubmit="return confirm('Remover {{ p.nome }} do catálogo?');">
+                                <input type="hidden" name="acao" value="excluir_produto">
+                                <input type="hidden" name="id" value="{{ p.id }}">
+                                <button type="submit" class="btn btn-danger">Excluir</button>
+                            </form>
+                        </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>🧾 Últimos Pedidos Recebidos</h2>
+        {% if pedidos %}
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Cliente</th>
+                    <th>WhatsApp</th>
+                    <th>Itens</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                    <th>Ação de Envio</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ped in pedidos %}
+                <tr>
+                    <td>#{{ ped.id }}</td>
+                    <td>{{ ped.cliente_nome }}<br><small style="color:#666;">{{ ped.cliente_email }}</small></td>
+                    <td>{{ ped.cliente_telefone }}</td>
+                    <td>
+                        {% for it in ped.itens %}
+                            {{ it.quantidade }}x {{ it.nome or 'Muda' }}<br>
+                        {% endfor %}
+                    </td>
+                    <td><strong>R$ {{ '%.2f'|format(ped.total)|replace('.', ',') }}</strong></td>
+                    <td>
+                        {% if ped.status == 'Enviado' %}
+                            <span class="badge badge-enviado">✓ Enviado</span>
+                        {% else %}
+                            <span class="badge badge-separacao">⏳ Em separação</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if ped.status != 'Enviado' %}
+                        <form method="POST" style="display:inline;">
+                            <input type="hidden" name="acao" value="alterar_status_pedido">
+                            <input type="hidden" name="id" value="{{ ped.id }}">
+                            <input type="hidden" name="novo_status" value="Enviado">
+                            <button type="submit" class="btn btn-ship">🚚 Marcar como Enviado</button>
+                        </form>
+                        {% else %}
+                        <form method="POST" style="display:inline;">
+                            <input type="hidden" name="acao" value="alterar_status_pedido">
+                            <input type="hidden" name="id" value="{{ ped.id }}">
+                            <input type="hidden" name="novo_status" value="Em separação">
+                            <button type="submit" class="btn btn-secondary">Voltar p/ Separação</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="color:#666;">Nenhum pedido registrado ainda.</p>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+</body>
+</html>

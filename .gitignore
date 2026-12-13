@@ -1,0 +1,10 @@
+.env
+*.db
+*.sqlite*
+*.bak
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+Gemini_Generated_Image_*.jpeg
