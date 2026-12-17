@@ -1,12 +1,14 @@
+import os
 import sqlite3
 
-def criar_banco():
-    # Cria (ou abre) o arquivo do banco de dados na raiz do projeto
-    conn = sqlite3.connect('ecommerce.db')
-    cursor = conn.cursor()
+DB_PATH = os.getenv('DB_PATH', 'ecommerce.db')
 
-    # Ativa o modo WAL para evitar bloqueios quando o Flask e os workers acessarem juntos
+
+def garantir_schema(conn: sqlite3.Connection) -> None:
+    """Cria as tabelas e aplica migrações leves idempotentes no SQLite."""
+    cursor = conn.cursor()
     cursor.execute('PRAGMA journal_mode=WAL;')
+    cursor.execute('PRAGMA foreign_keys = ON;')
 
     # 1. Tabela de Mudas (Produtos)
     cursor.execute('''
@@ -16,7 +18,8 @@ def criar_banco():
             descricao TEXT NOT NULL,
             preco REAL NOT NULL,
             estoque INTEGER NOT NULL,
-            imagem TEXT NOT NULL
+            imagem TEXT NOT NULL,
+            ativo INTEGER NOT NULL DEFAULT 1
         )
     ''')
 
@@ -26,8 +29,11 @@ def criar_banco():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             cliente_nome TEXT NOT NULL,
             cliente_email TEXT NOT NULL,
+            cliente_telefone TEXT NOT NULL DEFAULT '',
             total REAL NOT NULL,
-            status TEXT NOT NULL DEFAULT 'Recebido',
+            status TEXT NOT NULL DEFAULT 'Em separação',
+            tracking_token TEXT,
+            evento_publicado INTEGER NOT NULL DEFAULT 1,
             criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
@@ -38,6 +44,7 @@ def criar_banco():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             pedido_id INTEGER NOT NULL,
             produto_id INTEGER NOT NULL,
+            produto_nome TEXT,
             quantidade INTEGER NOT NULL,
             preco_unitario REAL NOT NULL,
             FOREIGN KEY (pedido_id) REFERENCES pedidos(id),
@@ -45,7 +52,31 @@ def criar_banco():
         )
     ''')
 
-    # Verifica se já existem produtos cadastrados para não duplicar se rodar o script duas vezes
+    # Migrações para bancos antigos já existentes
+    colunas_produtos = {r[1] for r in cursor.execute('PRAGMA table_info(produtos)').fetchall()}
+    if 'ativo' not in colunas_produtos:
+        cursor.execute('ALTER TABLE produtos ADD COLUMN ativo INTEGER NOT NULL DEFAULT 1')
+
+    colunas_pedidos = {r[1] for r in cursor.execute('PRAGMA table_info(pedidos)').fetchall()}
+    if 'cliente_telefone' not in colunas_pedidos:
+        cursor.execute("ALTER TABLE pedidos ADD COLUMN cliente_telefone TEXT NOT NULL DEFAULT ''")
+    if 'tracking_token' not in colunas_pedidos:
+        cursor.execute('ALTER TABLE pedidos ADD COLUMN tracking_token TEXT')
+    if 'evento_publicado' not in colunas_pedidos:
+        cursor.execute('ALTER TABLE pedidos ADD COLUMN evento_publicado INTEGER NOT NULL DEFAULT 1')
+
+    colunas_itens = {r[1] for r in cursor.execute('PRAGMA table_info(itens_pedido)').fetchall()}
+    if 'produto_nome' not in colunas_itens:
+        cursor.execute('ALTER TABLE itens_pedido ADD COLUMN produto_nome TEXT')
+
+    conn.commit()
+
+
+def criar_banco():
+    conn = sqlite3.connect(DB_PATH, timeout=10)
+    garantir_schema(conn)
+    cursor = conn.cursor()
+
     cursor.execute('SELECT COUNT(*) FROM produtos')
     if cursor.fetchone()[0] == 0:
         mudas = [
@@ -75,7 +106,7 @@ def criar_banco():
                 'Morangueiro Albion de dia neutro, produz frutos doces o ano inteiro em jardineiras ou canteiros.',
                 14.90,
                 30,
-                '/static/img/strawberry.jpg'
+                '/static/img/strawberry.jpeg'
             )
         ]
 
@@ -89,7 +120,8 @@ def criar_banco():
 
     conn.commit()
     conn.close()
-    print("Banco 'ecommerce.db' configurado e pronto para uso!")
+    print(f"Banco '{DB_PATH}' configurado e pronto para uso!")
+
 
 if __name__ == '__main__':
     criar_banco()

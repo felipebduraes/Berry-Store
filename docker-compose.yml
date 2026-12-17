@@ -1,20 +1,27 @@
 services:
   web:
-    image: python:3.11-slim
+    build: .
     container_name: berry-web
     working_dir: /app
     volumes: [".:/app"]
     ports: ["5000:5000"]
     environment:
       PYTHONUNBUFFERED: "1"
+      FLASK_DEBUG: "false"
+      TRUST_PROXY: "true"
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER}
       RABBITMQ_PASS: ${RABBITMQ_PASS}
-    command: bash -c "pip install -q flask pika && python app.py"
-    depends_on: [rabbitmq]
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SECRET_KEY: ${SECRET_KEY:-}
+    command: gunicorn --workers 1 --threads 4 --bind 0.0.0.0:5000 app:app
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
     restart: unless-stopped
+
   worker-estoque:
-    image: python:3.11-slim
+    build: .
     container_name: berry-worker-estoque
     working_dir: /app
     volumes: [".:/app"]
@@ -23,11 +30,14 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER}
       RABBITMQ_PASS: ${RABBITMQ_PASS}
-    command: bash -c "pip install -q pika && python workers/worker_estoque.py"
-    depends_on: [rabbitmq]
+    command: python workers/worker_estoque.py
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
     restart: unless-stopped
+
   worker-notificacao:
-    image: python:3.11-slim
+    build: .
     container_name: berry-worker-notificacao
     working_dir: /app
     volumes: [".:/app"]
@@ -38,9 +48,16 @@ services:
       RABBITMQ_PASS: ${RABBITMQ_PASS}
       WHATSAPP_API_URL: http://evolution-api:8080/message/sendText/berrygarden
       WHATSAPP_API_KEY: ${WHATSAPP_API_KEY}
-    command: bash -c "pip install -q pika requests && python workers/worker_notificacao.py"
-    depends_on: [rabbitmq, evolution-api]
+      CHAVE_PIX: ${CHAVE_PIX:-(38) 99997-5884}
+      TITULAR_PIX: ${TITULAR_PIX:-Juliana Gonçalves Ferreira Brito Durães}
+    command: python workers/worker_notificacao.py
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      evolution-api:
+        condition: service_started
     restart: unless-stopped
+
   rabbitmq:
     image: rabbitmq:3-management
     container_name: berry-rabbitmq
@@ -49,7 +66,13 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS}
     volumes: ["rabbitmq_data:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
+
   evolution-api:
     image: evoapicloud/evolution-api:latest
     container_name: berry-evolution
@@ -71,8 +94,13 @@ services:
       CACHE_LOCAL_ENABLED: "false"
       DEL_INSTANCE: "false"
     volumes: ["evolution_instances:/evolution/instances"]
-    depends_on: [evolution-postgres, evolution-redis]
+    depends_on:
+      evolution-postgres:
+        condition: service_healthy
+      evolution-redis:
+        condition: service_healthy
     restart: unless-stopped
+
   evolution-postgres:
     image: postgres:15-alpine
     container_name: berry-evolution-db
@@ -81,18 +109,32 @@ services:
       POSTGRES_PASSWORD: ${EVOLUTION_DB_PASS}
       POSTGRES_DB: ${EVOLUTION_DB_NAME}
     volumes: ["evolution_pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${EVOLUTION_DB_USER} -d ${EVOLUTION_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
+
   evolution-redis:
     image: redis:7-alpine
     container_name: berry-evolution-redis
     command: ["redis-server", "--appendonly", "yes"]
     volumes: ["evolution_redis:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
+
   cloudflared:
     image: cloudflare/cloudflared:latest
     container_name: berry_cloudflared
+    depends_on: [web]
     restart: unless-stopped
     command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+
 volumes:
   rabbitmq_data:
   evolution_instances:

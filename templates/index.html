@@ -6,13 +6,6 @@
     <title>Berry Garden</title>
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='CSS/style.css') }}">
-    <style>
-        @media (min-width: 769px) {
-            .footer-content {
-                grid-template-columns: repeat(4, 1fr) !important;
-            }
-        }
-    </style>
 </head>
 <body>
 
@@ -46,10 +39,11 @@
                 <h2>Nossas Mudas em Destaque</h2>
 
                 <div class="produtos-grid">
+                    {% set fallback_foto = url_for('static', filename='img/banner.png') %}
                     {% for produto in produtos %}
-                    {% set foto = produto['imagem'] if produto['imagem'] else (produto['imagem'] if 'imagem' in produto.keys() and produto['imagem'] else '/static/img/banner.jpg') %}
+                    {% set foto = produto['imagem'] if produto['imagem'] else fallback_foto %}
                     <article class="card-muda">
-                        <img src="{{ foto }}" alt="{{ produto['nome'] }}">
+                        <img src="{{ foto }}" alt="{{ produto['nome'] }}" onerror="this.onerror=null;this.src='{{ fallback_foto }}';">
                         <div class="card-body">
                             <h3>{{ produto['nome'] }}</h3>
                             <p class="desc">{{ produto['descricao'] }}</p>
@@ -65,7 +59,10 @@
                                 type="button"
                                 class="btn-add"
                                 {% if produto['estoque'] <= 0 %}disabled{% endif %}
-                                onclick="adicionarAoCarrinho({{ produto['id'] }}, '{{ produto['nome'] }}', {{ produto['preco'] }}, {{ produto['estoque'] }})">
+                                data-id="{{ produto['id'] }}"
+                                data-nome="{{ produto['nome'] }}"
+                                data-preco="{{ produto['preco'] }}"
+                                data-estoque="{{ produto['estoque'] }}">
                                 {% if produto['estoque'] > 0 %}ADICIONAR AO CARRINHO{% else %}INDISPONÍVEL{% endif %}
                             </button>
                         </div>
@@ -95,8 +92,8 @@
                     <form id="form-checkout">
                         <input type="text" id="cliente-nome" placeholder="Nome Completo" required>
                         <input type="email" id="cliente-email" placeholder="E-mail" required>
-                        <input type="tel" id="cliente-telefone" placeholder="WhatsApp (ex: 38999998888)" required>
-                        <button type="submit" class="btn-checkout">FINALIZAR PEDIDO</button>
+                        <input type="tel" id="cliente-telefone" placeholder="WhatsApp (ex: 38 99999-8888)" required>
+                        <button type="submit" id="btn-checkout" class="btn-checkout">FINALIZAR PEDIDO</button>
                     </form>
                 </div>
             </div>
@@ -207,15 +204,21 @@
             const fabTotal = document.getElementById('fab-total');
             const itens = Object.values(carrinho);
 
+            lista.textContent = '';
+
             if (itens.length === 0) {
-                lista.innerHTML = '<li><span>Seu carrinho está vazio</span></li>';
+                const liVazio = document.createElement('li');
+                const spanVazio = document.createElement('span');
+                spanVazio.textContent = 'Seu carrinho está vazio';
+                liVazio.appendChild(spanVazio);
+                lista.appendChild(liVazio);
+
                 totalEl.textContent = 'R$ 0,00';
                 fabQtd.textContent = '🛒 Carrinho (0 itens)';
                 fabTotal.textContent = 'R$ 0,00 →';
                 return;
             }
 
-            let html = '';
             let total = 0;
             let qtdTotal = 0;
 
@@ -223,21 +226,43 @@
                 const subtotal = item.preco * item.quantidade;
                 total += subtotal;
                 qtdTotal += item.quantidade;
-                html += `
-                    <li>
-                        <span>${item.quantidade}x ${item.nome}</span>
-                        <span>
-                            <strong>${formatarBRL(subtotal)}</strong>
-                            <button type="button" onclick="removerDoCarrinho(${item.id})" style="margin-left:6px;cursor:pointer;border:none;background:none;color:#b00020;font-weight:bold;" title="Remover 1">✕</button>
-                        </span>
-                    </li>`;
+
+                const li = document.createElement('li');
+                const spanDesc = document.createElement('span');
+                spanDesc.textContent = `${item.quantidade}x ${item.nome}`;
+
+                const spanAcoes = document.createElement('span');
+                const strongSub = document.createElement('strong');
+                strongSub.textContent = formatarBRL(subtotal);
+
+                const btnRemover = document.createElement('button');
+                btnRemover.type = 'button';
+                btnRemover.textContent = '✕';
+                btnRemover.title = 'Remover 1';
+                btnRemover.style.cssText = 'margin-left:6px;cursor:pointer;border:none;background:none;color:#b00020;font-weight:bold;';
+                btnRemover.addEventListener('click', () => removerDoCarrinho(item.id));
+
+                spanAcoes.appendChild(strongSub);
+                spanAcoes.appendChild(btnRemover);
+                li.appendChild(spanDesc);
+                li.appendChild(spanAcoes);
+                lista.appendChild(li);
             });
 
-            lista.innerHTML = html;
             totalEl.textContent = formatarBRL(total);
             fabQtd.textContent = `🛒 Carrinho (${qtdTotal} ${qtdTotal === 1 ? 'item' : 'itens'})`;
             fabTotal.textContent = `${formatarBRL(total)} →`;
         }
+
+        document.querySelectorAll('.btn-add').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = Number(btn.dataset.id);
+                const nome = btn.dataset.nome;
+                const preco = Number(btn.dataset.preco);
+                const estoque = Number(btn.dataset.estoque);
+                adicionarAoCarrinho(id, nome, preco, estoque);
+            });
+        });
 
         document.getElementById('form-checkout').addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -247,49 +272,74 @@
                 return;
             }
 
+            const btnCheckout = document.getElementById('btn-checkout');
+            const textoOriginal = btnCheckout.textContent;
+            btnCheckout.disabled = true;
+            btnCheckout.textContent = 'ENVIANDO PEDIDO...';
+
             const cliente_nome = document.getElementById('cliente-nome').value;
             const cliente_email = document.getElementById('cliente-email').value;
             const cliente_telefone = document.getElementById('cliente-telefone').value;
 
-            const resp = await fetch('/api/pedidos', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ cliente_nome, cliente_email, cliente_telefone, itens })
-            });
+            try {
+                const resp = await fetch('/api/pedidos', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ cliente_nome, cliente_email, cliente_telefone, itens })
+                });
 
-            const dados = await resp.json();
-            if (!resp.ok) {
-                alert(dados.erro || 'Erro ao finalizar pedido.');
-                return;
+                const texto = await resp.text();
+                let dados = {};
+                try {
+                    dados = JSON.parse(texto);
+                } catch {
+                    dados = {};
+                }
+
+                if (!resp.ok) {
+                    alert(dados.erro || 'Erro ao finalizar pedido. Tente novamente.');
+                    return;
+                }
+
+                document.getElementById('estado-carrinho').classList.add('hidden');
+                document.getElementById('estado-pedido').classList.remove('hidden');
+                document.getElementById('mobile-cart-fab').classList.add('hidden');
+                document.getElementById('pedido-titulo').textContent = `Pedido #${dados.pedido_id} Confirmado`;
+                document.getElementById('pedido-badge').textContent = dados.status;
+                document.getElementById('pedido-mensagem').textContent =
+                    'Pedido confirmado! Já enviamos os dados do Pix e a ordem de separação para o viveiro.';
+
+                iniciarPolling(dados.pedido_id, dados.tracking_token);
+            } catch (_err) {
+                alert('Falha de conexão ao enviar o pedido. Verifique sua internet e tente novamente.');
+            } finally {
+                btnCheckout.disabled = false;
+                btnCheckout.textContent = textoOriginal;
             }
-
-            document.getElementById('estado-carrinho').classList.add('hidden');
-            document.getElementById('estado-pedido').classList.remove('hidden');
-            document.getElementById('pedido-titulo').textContent = "Pedido Confirmado";
-            document.getElementById('pedido-badge').textContent = dados.status;
-            document.getElementById('pedido-mensagem').textContent =
-                'Pedido confirmado! Já enviamos a ordem de separação para o viveiro.';
-
-            iniciarPolling(dados.pedido_id);
         });
 
-        function iniciarPolling(pedidoId) {
+        function iniciarPolling(pedidoId, trackingToken) {
             if (intervaloPolling) clearInterval(intervaloPolling);
             intervaloPolling = setInterval(async () => {
-                const resp = await fetch(`/api/pedidos/${pedidoId}`);
-                if (!resp.ok) return;
-                const pedido = await resp.json();
-                const badge = document.getElementById('pedido-badge');
-                badge.textContent = pedido.status;
+                try {
+                    const url = `/api/pedidos/${pedidoId}?token=${encodeURIComponent(trackingToken || '')}`;
+                    const resp = await fetch(url);
+                    if (!resp.ok) return;
+                    const pedido = await resp.json();
+                    const badge = document.getElementById('pedido-badge');
+                    badge.textContent = pedido.status;
 
-                if (pedido.status === 'Enviado') {
-                    badge.classList.add('status-enviado');
-                    document.getElementById('pedido-mensagem').textContent =
-                        'Seu pedido já foi enviado! Em breve você receberá as informações de entrega no seu WhatsApp.';
-                    clearInterval(intervaloPolling);
-                } else {
-                    document.getElementById('pedido-mensagem').textContent =
-                        'Seu pedido está em separação no viveiro! Enviamos os dados do Pix e instruções de entrega no seu WhatsApp.';
+                    if (pedido.status === 'Enviado') {
+                        badge.classList.add('status-enviado');
+                        document.getElementById('pedido-mensagem').textContent =
+                            'Seu pedido já foi enviado! Em breve você receberá as informações de entrega no seu WhatsApp.';
+                        clearInterval(intervaloPolling);
+                    } else {
+                        document.getElementById('pedido-mensagem').textContent =
+                            'Seu pedido está em separação no viveiro! Enviamos os dados do Pix e instruções de entrega no seu WhatsApp.';
+                    }
+                } catch (_err) {
+                    // Ignora falhas momentâneas de rede durante o polling
                 }
             }, 4000);
         }
