@@ -7,18 +7,25 @@
     <link rel="icon" type="image/png" href="/static/img/favicon.png">
     <style>
         body { font-family: system-ui, -apple-system, sans-serif; background: #f4f7f5; color: #1f2d24; margin: 0; padding: 20px; }
-        .container { max-width: 1080px; margin: 0 auto; }
+        .container { max-width: 1120px; margin: 0 auto; }
         .header { display: flex; justify-content: space-between; align-items: center; background: #1e4620; color: #fff; padding: 16px 24px; border-radius: 10px; margin-bottom: 24px; }
         .header h1 { margin: 0; font-size: 1.3rem; }
         .header a { color: #d4edda; text-decoration: none; font-size: 0.9rem; margin-left: 16px; }
         .card { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 24px; overflow-x: auto; }
         .card h2 { margin-top: 0; font-size: 1.15rem; color: #1e4620; border-bottom: 1px solid #e5ece7; padding-bottom: 10px; }
+        .card-header-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid #e5ece7; padding-bottom: 10px; margin-bottom: 12px; }
+        .card-header-row h2 { margin: 0; border-bottom: none; padding-bottom: 0; }
+        .filter-group { display: flex; gap: 6px; flex-wrap: wrap; }
+        .btn-filter { background: #eef2ef; color: #2f4234; border: 1px solid #d5dfd8; padding: 6px 12px; border-radius: 16px; cursor: pointer; font-size: 0.82rem; font-weight: 600; }
+        .btn-filter.active { background: #1e4620; color: #fff; border-color: #1e4620; }
         .alert { background: #d4edda; color: #155724; padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; font-weight: 500; }
         .alert-err { background: #f8d7da; color: #721c24; }
         table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
         th, td { text-align: left; padding: 10px; border-bottom: 1px solid #eef2ef; vertical-align: middle; }
         th { background: #f8faf9; color: #3c5443; }
         input[type="text"], input[type="number"], input[type="password"], input[type="file"] { padding: 8px 10px; border: 1px solid #cbd5ce; border-radius: 6px; font-size: 0.88rem; }
+        .input-nome { width: 100%; min-width: 155px; font-weight: 600; }
+        .input-desc { width: 100%; min-width: 170px; }
         .input-sm { width: 82px; }
         .input-file-sm { width: 175px; font-size: 0.78rem; padding: 5px; }
         .btn { background: #2e7d32; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.88rem; }
@@ -29,13 +36,19 @@
         .btn-secondary:hover { background: #455a64; }
         .btn-danger { background: #c62828; }
         .btn-danger:hover { background: #9e1f1f; }
+        .form-inline { display: inline; }
+        .actions-wrap { display: flex; gap: 6px; align-items: center; }
         .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end; }
         .form-group { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 600; }
         .badge { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 700; }
         .badge-separacao { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
         .badge-enviado { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
         .thumb { width: 46px; height: 46px; object-fit: cover; border-radius: 6px; border: 1px solid #dce5df; background: #f4f7f5; }
+        .thumb-fallback { display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
         .login-box { max-width: 360px; margin: 80px auto; text-align: center; }
+        .wa-link { color: #1e7e34; font-weight: 600; text-decoration: none; }
+        .wa-link:hover { text-decoration: underline; }
+        .muted { color: #666; font-size: 0.82rem; }
 
         @media (max-width: 640px) {
             body { padding: 10px; }
@@ -43,7 +56,9 @@
             .header a { margin-left: 0; margin-right: 16px; }
             .card { padding: 14px; }
             .grid-form { grid-template-columns: 1fr; }
-            .btn { width: 100%; margin-bottom: 4px; }
+            .grid-form .btn, .login-box .btn { width: 100%; margin-bottom: 4px; }
+            .actions-wrap { flex-direction: column; align-items: stretch; }
+            .actions-wrap .btn { width: 100%; }
             table { font-size: 0.84rem; }
         }
     </style>
@@ -56,8 +71,9 @@
         <p style="font-size: 0.9rem; color: #556;">Digite a senha de administração para gerenciar o viveiro.</p>
         {% if erro_login %}<div class="alert alert-err">{{ erro_login }}</div>{% endif %}
         <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="acao" value="login">
-            <input type="password" name="senha" placeholder="Senha de acesso" required style="width: 85%; margin-bottom: 12px;">
+            <input type="password" name="senha" placeholder="Senha de acesso" autocomplete="current-password" required style="width: 85%; margin-bottom: 12px;">
             <br>
             <button type="submit" class="btn" style="width: 92%;">Entrar</button>
         </form>
@@ -67,40 +83,38 @@
     <div class="header">
         <h1>🌱 Administração — Berry Garden</h1>
         <div>
-            <a href="/" target="_blank">Ver Loja</a>
+            <a href="/" target="_blank" rel="noopener noreferrer">Ver Loja</a>
             <a href="/admin/logout">Sair</a>
         </div>
     </div>
 
     {% if mensagem %}<div class="alert">{{ mensagem }}</div>{% endif %}
+    {% if erro %}<div class="alert alert-err">{{ erro }}</div>{% endif %}
 
     <div class="card">
         <h2>➕ Cadastrar Nova Muda</h2>
         <form method="POST" enctype="multipart/form-data" class="grid-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="acao" value="novo_produto">
             <div class="form-group">
-                <label>Nome da Muda *</label>
-                <input type="text" name="nome" placeholder="Ex: Muda de Mirtilo Biloxi" required>
+                <label for="novo-nome">Nome da Muda *</label>
+                <input id="novo-nome" type="text" name="nome" placeholder="Ex: Muda de Mirtilo Biloxi" required>
             </div>
             <div class="form-group">
-                <label>Descrição curta</label>
-                <input type="text" name="descricao" placeholder="Ex: Vaso 2L, produz no 1º ano">
+                <label for="novo-desc">Descrição curta</label>
+                <input id="novo-desc" type="text" name="descricao" placeholder="Ex: Vaso 2L, produz no 1º ano">
             </div>
             <div class="form-group">
-                <label>Preço (R$) *</label>
-                <input type="number" step="0.01" name="preco" placeholder="35.00" required>
+                <label for="novo-preco">Preço (R$) *</label>
+                <input id="novo-preco" type="number" step="0.01" min="0.01" name="preco" placeholder="35.00" required>
             </div>
             <div class="form-group">
-                <label>Estoque Inicial *</label>
-                <input type="number" name="estoque" value="10" required>
+                <label for="novo-estoque">Estoque Inicial *</label>
+                <input id="novo-estoque" type="number" min="0" name="estoque" value="10" required>
             </div>
             <div class="form-group">
-                <label>Foto da Muda (Upload)</label>
-                <input type="file" name="imagem_arquivo" accept="image/*">
-            </div>
-            <div class="form-group">
-                <label>Ou Caminho/URL (opcional)</label>
-                <input type="text" name="imagem" placeholder="/static/img/mirtilo.jpg">
+                <label for="novo-foto">Foto da Muda (Upload)</label>
+                <input id="novo-foto" type="file" name="imagem_arquivo" accept=".png,.jpg,.jpeg,.webp,.gif">
             </div>
             <button type="submit" class="btn">Adicionar Muda</button>
         </form>
@@ -127,28 +141,35 @@
                     <td>#{{ p.id }}</td>
                     <td>
                         {% if p.imagem %}
-                            <img src="{{ p.imagem }}" alt="{{ p.nome }}" class="thumb">
+                            <img src="{{ p.imagem }}" alt="{{ p.nome }}" class="thumb" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                            <div class="thumb thumb-fallback" style="display:none;">🌱</div>
                         {% else %}
-                            <div class="thumb" style="display:flex;align-items:center;justify-content:center;font-size:1.2rem;">🌱</div>
+                            <div class="thumb thumb-fallback">🌱</div>
                         {% endif %}
                     </td>
-                    <td><strong>{{ p.nome }}</strong></td>
-                    <form method="POST" enctype="multipart/form-data">
-                        <input type="hidden" name="acao" value="atualizar_produto">
-                        <input type="hidden" name="id" value="{{ p.id }}">
-                        <td><input type="text" name="descricao" value="{{ p.descricao or '' }}" style="width:100%;min-width:170px;padding:6px 8px;border:1px solid #ccc;border-radius:6px;"></td>
-                        <td><input type="number" step="0.01" name="preco" value="{{ '%.2f'|format(p.preco) }}" class="input-sm"></td>
-                        <td><input type="number" name="estoque" value="{{ p.estoque }}" class="input-sm"></td>
-                        <td><input type="file" name="imagem_arquivo" accept="image/*" class="input-file-sm"></td>
-                        <td style="white-space:nowrap;">
-                            <button type="submit" class="btn" style="margin-right:4px;">Salvar</button>
-                    </form>
-                            <form method="POST" style="display:inline;" onsubmit="return confirm('Remover {{ p.nome }} do catálogo?');">
+                    <td>
+                        <form id="form-prod-{{ p.id }}" method="POST" enctype="multipart/form-data">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <input type="hidden" name="acao" value="atualizar_produto">
+                            <input type="hidden" name="id" value="{{ p.id }}">
+                        </form>
+                        <input type="text" form="form-prod-{{ p.id }}" name="nome" value="{{ p.nome }}" class="input-nome" aria-label="Nome da muda {{ p.nome }}" required>
+                    </td>
+                    <td><input type="text" form="form-prod-{{ p.id }}" name="descricao" value="{{ p.descricao or '' }}" class="input-desc" aria-label="Descrição de {{ p.nome }}"></td>
+                    <td><input type="number" form="form-prod-{{ p.id }}" step="0.01" min="0.01" name="preco" value="{{ '%.2f'|format(p.preco) }}" class="input-sm" aria-label="Preço de {{ p.nome }}" required></td>
+                    <td><input type="number" form="form-prod-{{ p.id }}" min="0" name="estoque" value="{{ p.estoque }}" class="input-sm" aria-label="Estoque de {{ p.nome }}" required></td>
+                    <td><input type="file" form="form-prod-{{ p.id }}" name="imagem_arquivo" accept=".png,.jpg,.jpeg,.webp,.gif" class="input-file-sm" aria-label="Trocar foto de {{ p.nome }}"></td>
+                    <td>
+                        <div class="actions-wrap">
+                            <button type="submit" form="form-prod-{{ p.id }}" class="btn">Salvar</button>
+                            <form method="POST" class="form-inline form-excluir-prod" data-nome="{{ p.nome }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                                 <input type="hidden" name="acao" value="excluir_produto">
                                 <input type="hidden" name="id" value="{{ p.id }}">
                                 <button type="submit" class="btn btn-danger">Excluir</button>
                             </form>
-                        </td>
+                        </div>
+                    </td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -156,12 +177,22 @@
     </div>
 
     <div class="card">
-        <h2>🧾 Últimos Pedidos Recebidos</h2>
+        <div class="card-header-row">
+            <h2>🧾 Últimos Pedidos Recebidos</h2>
+            {% if pedidos %}
+            <div class="filter-group" role="group" aria-label="Filtrar pedidos por status">
+                <button type="button" class="btn-filter active" data-filtro="todos">Todos ({{ pedidos|length }})</button>
+                <button type="button" class="btn-filter" data-filtro="Em separação">Em separação</button>
+                <button type="button" class="btn-filter" data-filtro="Enviado">Enviados</button>
+            </div>
+            {% endif %}
+        </div>
         {% if pedidos %}
         <table>
             <thead>
                 <tr>
                     <th>#</th>
+                    <th>Data</th>
                     <th>Cliente</th>
                     <th>WhatsApp</th>
                     <th>Itens</th>
@@ -172,10 +203,19 @@
             </thead>
             <tbody>
                 {% for ped in pedidos %}
-                <tr>
+                <tr class="pedido-row" data-status="{{ ped.status }}">
                     <td>#{{ ped.id }}</td>
-                    <td>{{ ped.cliente_nome }}<br><small style="color:#666;">{{ ped.cliente_email }}</small></td>
-                    <td>{{ ped.cliente_telefone }}</td>
+                    <td class="muted">{{ ped.criado_em or '—' }}</td>
+                    <td>{{ ped.cliente_nome }}<br><small class="muted">{{ ped.cliente_email }}</small></td>
+                    <td>
+                        {% if ped.whatsapp_link %}
+                            <a href="https://wa.me/{{ ped.whatsapp_link }}" target="_blank" rel="noopener noreferrer" class="wa-link">
+                                {{ ped.cliente_telefone }}
+                            </a>
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
                     <td>
                         {% for it in ped.itens %}
                             {{ it.quantidade }}x {{ it.nome or 'Muda' }}<br>
@@ -191,14 +231,16 @@
                     </td>
                     <td>
                         {% if ped.status != 'Enviado' %}
-                        <form method="POST" style="display:inline;">
+                        <form method="POST" class="form-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                             <input type="hidden" name="acao" value="alterar_status_pedido">
                             <input type="hidden" name="id" value="{{ ped.id }}">
                             <input type="hidden" name="novo_status" value="Enviado">
                             <button type="submit" class="btn btn-ship">🚚 Marcar como Enviado</button>
                         </form>
                         {% else %}
-                        <form method="POST" style="display:inline;">
+                        <form method="POST" class="form-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                             <input type="hidden" name="acao" value="alterar_status_pedido">
                             <input type="hidden" name="id" value="{{ ped.id }}">
                             <input type="hidden" name="novo_status" value="Em separação">
@@ -211,10 +253,31 @@
             </tbody>
         </table>
         {% else %}
-        <p style="color:#666;">Nenhum pedido registrado ainda.</p>
+        <p class="muted">Nenhum pedido registrado ainda.</p>
         {% endif %}
     </div>
     {% endif %}
 </div>
+<script>
+    document.querySelectorAll('.form-excluir-prod').forEach(form => {
+        form.addEventListener('submit', (e) => {
+            const nome = form.dataset.nome || 'esta muda';
+            if (!confirm(`Remover "${nome}" do catálogo?`)) {
+                e.preventDefault();
+            }
+        });
+    });
+
+    document.querySelectorAll('.btn-filter').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.btn-filter').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const filtro = btn.dataset.filtro;
+            document.querySelectorAll('.pedido-row').forEach(row => {
+                row.style.display = (filtro === 'todos' || row.dataset.status === filtro) ? '' : 'none';
+            });
+        });
+    });
+</script>
 </body>
 </html>
